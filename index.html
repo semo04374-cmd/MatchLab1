@@ -213,7 +213,8 @@ async function testKeyWithProvider(provider){
   return data.choices?.[0]?.message?.content||'لم يُرجع النموذج نصًا.';
  }
  if(!geminiKey)throw new Error('أدخل مفتاح Gemini أولًا.');
- if(!/^AIza[A-Za-z0-9_-]{20,}$/.test(geminiKey))throw new Error('تنسيق مفتاح Gemini غير صالح محليًا؛ مفاتيح Gemini API المستخدمة عادةً تبدأ بـ AIza ولا تحتوي مسافات.');
+ if(/\s/.test(geminiKey))throw new Error('المفتاح يحتوي مسافات أو أسطر جديدة؛ الصقه كمفتاح واحد فقط.');
+ if(geminiKey.length<20)throw new Error('طول مفتاح Gemini قصير جدًا؛ تأكد أنك نسخت المفتاح كاملاً.');
  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'رد بكلمة «جاهز» فقط.'}]}]})});
  const data=await r.json();
  if(!r.ok){
@@ -252,7 +253,8 @@ const commonPrompt=`أنت محلل مباريات كرة قدم. افصل ال�
 async function geminiDirect(prompt, inline){
  const s=getSettings();
  if(!s.geminiKey)throw new Error('أضف مفتاح Gemini من الصفحة الرئيسية أولًا.');
- if(!/^AIza[A-Za-z0-9_-]{20,}$/.test(s.geminiKey))throw new Error('تنسيق مفتاح Gemini غير صالح محليًا.');
+ if(/\s/.test(s.geminiKey))throw new Error('المفتاح يحتوي مسافات أو أسطر جديدة.');
+ if(s.geminiKey.length<20)throw new Error('طول مفتاح Gemini قصير جدًا.');
  const parts=[{text:commonPrompt+'\n\n'+prompt}];
  if(inline?.base64) parts.push({inline_data:{mime_type:inline.type,data:inline.base64}});
  const body={contents:[{parts}]};
