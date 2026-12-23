@@ -354,8 +354,15 @@ function signalExportRoute(){
 function dashboardRoute(){
  $('#homeBtn').classList.add('active');
  main.innerHTML=`<section class="hero"><div><h1>كل خدمة في صفحتها</h1><p class="muted">اختر الأداة التي تحتاجها؛ لن تظهر بقية اللوحات حتى تنتقل إليها.</p></div><span class="muted">${pages.length} صفحة</span></section>
- <div class="service-grid">${pages.map((p,i)=>`<article class="service-card"><span class="number">${String(i+1).padStart(2,'0')}</span><h2>${p[1]}</h2><p>${serviceDescriptions[p[0]]}</p><a href="#/${p[0]}">فتح الخدمة ←</a></article>`).join('')}</div>
+ <div class="service-grid">${pages.map((p,i)=>`<article class="service-card" data-service="${p[0]}" role="link" tabindex="0"><span class="number">${String(i+1).padStart(2,'0')}</span><h2>${p[1]}</h2><p>${serviceDescriptions[p[0]]}</p><a href="#/${p[0]}">فتح الخدمة ←</a></article>`).join('')}</div>
  <section class="card" style="margin-top:18px"><h2>خصوصية الوسائط والمفتاح</h2><p class="muted">عند التحليل تُرسل الوسائط إلى Google Gemini وفق إعداداتك وسياسات Google. لا تُضمّن مفاتيح API في المستودع، والحفظ في localStorage اختياري ومعطّل افتراضيًا.</p></section>`;
+ document.querySelectorAll('.service-card').forEach(card=>{
+  const open=()=>{location.hash=`/${card.dataset.service}`};
+  card.addEventListener('click',open);
+  card.addEventListener('keydown',event=>{
+   if(event.key==='Enter'||event.key===' '){event.preventDefault();open()}
+  });
+ });
 }
 function teamRoute(){
  main.innerHTML=pageShell('تحليل فريق بالفيديو فقط','تحليل فريق أو فريقين من الفيديو والبيانات.',videoControls());
@@ -363,7 +370,11 @@ function teamRoute(){
 }
 function route(){
  const hash=location.hash.replace(/^#\/?/,'');
- if(!hash){dashboardRoute();return}
+ if(!hash){
+  const pathnameRoute=location.pathname.split('/').filter(Boolean).pop();
+  if(pages.some(p=>p[0]===pathnameRoute)&&pathnameRoute!=='index.html'){location.hash=`/${pathnameRoute}`;return}
+  dashboardRoute();return
+ }
  const exists=pages.some(p=>p[0]===hash);
  const routeName=exists?hash:'video-analysis';
  $('#homeBtn').classList.remove('active');

@@ -17,6 +17,8 @@ const types = {
 const server = http.createServer((req, res) => {
   const requestPath = decodeURIComponent((req.url || '/').split('?')[0]);
   let relative = requestPath === '/' ? 'index.html' : requestPath.replace(/^\/+/, '');
+  const knownRoute = pagesForServer.find(route => `/${route}` === requestPath);
+  if (knownRoute) relative = 'index.html';
   let file = path.resolve(root, relative);
   if (!file.startsWith(root + path.sep)) {
     res.writeHead(403);
@@ -39,6 +41,11 @@ const server = http.createServer((req, res) => {
     res.end(data);
   });
 });
+
+const pagesForServer = [
+  'video-analysis','reports','tactical-analysis','audio-analysis','performance-center',
+  'player-analysis','team-analysis','team-plan','lineup-analysis','match-simulation','signal-export'
+];
 
 server.listen(port, '0.0.0.0', () => {
   console.log(`MatchLab listening on http://0.0.0.0:${port}`);
