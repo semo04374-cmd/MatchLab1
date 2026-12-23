@@ -1,0 +1,16 @@
+{
+  "routes": [
+    "/",
+    "/video-analysis",
+    "/reports",
+    "/tactical-analysis",
+    "/audio-analysis",
+    "/performance-center",
+    "/player-analysis",
+    "/team-analysis",
+    "/team-plan",
+    "/lineup-analysis",
+    "/match-simulation",
+    "/signal-export"
+  ]
+}

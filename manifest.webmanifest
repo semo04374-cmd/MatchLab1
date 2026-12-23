@@ -1,0 +1,10 @@
+{
+  "name": "MatchLab",
+  "short_name": "MatchLab",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0b0c",
+  "theme_color": "#d4af37",
+  "lang": "ar",
+  "dir": "rtl"
+}
