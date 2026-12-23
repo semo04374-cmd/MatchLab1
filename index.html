@@ -222,7 +222,7 @@ $('#saveSettings').onclick=()=>testProvider($('#providerSelect').value,true);
 const commonPrompt=`أنت محلل مباريات كرة قدم. افصل الحقائق الموثقة عن تقديراتك وملاحظات المستخدم والتوقعات الاحتمالية. اذكر عدم اليقين، ولا تقدم قياسات فسيولوجية أو نتائج رسمية.`;
 async function geminiDirect(prompt, inline){
  const s=getSettings();
- if(!s.geminiKey){openSettings();throw new Error('أدخل مفتاح Gemini API في لوحة الإعدادات.')}
+ if(!s.geminiKey)throw new Error('أضف مفتاح Gemini من الصفحة الرئيسية أولًا.');
  const parts=[{text:commonPrompt+'\n\n'+prompt}];
  if(inline?.base64) parts.push({inline_data:{mime_type:inline.type,data:inline.base64}});
  const body={contents:[{parts}]};
@@ -234,7 +234,7 @@ async function geminiDirect(prompt, inline){
 }
 async function openaiDirect(prompt, inline){
  const s=getSettings();
- if(!s.openaiKey){openSettings();throw new Error('أدخل مفتاح OpenAI API في لوحة الإعدادات.')}
+ if(!s.openaiKey)throw new Error('أضف مفتاح OpenAI من الصفحة الرئيسية أولًا.');
  const content=[{type:'text',text:commonPrompt+'\n\n'+prompt+(inline?.base64&&inline.type?.startsWith('video/')?' \nملاحظة: هذا المزود لا يستقبل ملف الفيديو المضمّن عبر هذه الواجهة.':'')}];
  if(inline?.base64&&inline.type?.startsWith('image/'))content.push({type:'image_url',image_url:{url:`data:${inline.type};base64,${inline.base64}`}});
  const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${s.openaiKey}`},body:JSON.stringify({model:s.openaiModel,messages:[{role:'user',content}]})});
@@ -370,8 +370,10 @@ function signalExportRoute(){
 }
 function dashboardRoute(){
  $('#homeBtn').classList.add('active');
+ $('#settingsBtn').style.display='';
  main.innerHTML=`<section class="hero"><div><h1>كل خدمة في صفحتها</h1><p class="muted">اختر الأداة التي تحتاجها؛ لن تظهر بقية اللوحات حتى تنتقل إليها.</p></div><span class="muted">${pages.length} صفحة</span></section>
  <div class="service-grid">${pages.map((p,i)=>`<article class="service-card" data-service="${p[0]}" role="link" tabindex="0"><span class="number">${String(i+1).padStart(2,'0')}</span><h2>${p[1]}</h2><p>${serviceDescriptions[p[0]]}</p><a href="#/${p[0]}">فتح الخدمة ←</a></article>`).join('')}</div>
+ <section class="card" id="keySetupCard"><h2>إعداد مفاتيح التحليل</h2><p class="muted">أضف مفاتيح Gemini وOpenAI وتحقق منها من الصفحة الرئيسية فقط.</p><button class="btn primary" type="button" id="openKeySetup">فتح إعداد المفاتيح</button></section>
  <section class="card" style="margin-top:18px"><h2>خصوصية الوسائط والمفتاح</h2><p class="muted">عند التحليل تُرسل الوسائط إلى Google Gemini وفق إعداداتك وسياسات Google. لا تُضمّن مفاتيح API في المستودع، والحفظ في localStorage اختياري ومعطّل افتراضيًا.</p></section>`;
  document.querySelectorAll('.service-card').forEach(card=>{
   const open=()=>{location.hash=`/${card.dataset.service}`};
@@ -380,6 +382,7 @@ function dashboardRoute(){
    if(event.key==='Enter'||event.key===' '){event.preventDefault();open()}
   });
  });
+ $('#openKeySetup').onclick=openSettings;
 }
 function teamRoute(){
  main.innerHTML=pageShell('تحليل فريق بالفيديو فقط','تحليل فريق أو فريقين من الفيديو والبيانات.',videoControls());
@@ -395,6 +398,8 @@ function route(){
  const exists=pages.some(p=>p[0]===hash);
  const routeName=exists?hash:'video-analysis';
  $('#homeBtn').classList.remove('active');
+ $('#settingsBtn').style.display='none';
+ document.querySelectorAll('.gemini-key-row [onclick="openSettings()"]').forEach(node=>node.remove());
  document.querySelectorAll('#serviceLinks a').forEach(a=>a.classList.toggle('active',a.dataset.route===routeName));
  if(routeName==='video-analysis')videoRoute(routeName);
  else if(routeName==='reports')reportsRoute();
