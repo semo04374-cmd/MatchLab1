@@ -173,10 +173,11 @@ function bindKeyVisibility(inputId,buttonId){
 bindKeyVisibility('geminiApiKeyInput','toggleGeminiKey');
 bindKeyVisibility('openaiApiKeyInput','toggleOpenAIKey');
 async function testKeyWithProvider(provider){
- const geminiKey=$('#geminiApiKeyInput').value.trim();
- const openaiKey=$('#openaiApiKeyInput').value.trim();
- const geminiModel=$('#geminiModelInput').value.trim()||'gemini-3.5-flash-lite';
- const openaiModel=$('#openaiModelInput').value.trim()||'gpt-4.1-mini';
+ const saved=getSettings();
+ const geminiKey=$('#geminiApiKeyInput').value.trim()||saved.geminiKey;
+ const openaiKey=$('#openaiApiKeyInput').value.trim()||saved.openaiKey;
+ const geminiModel=$('#geminiModelInput').value.trim()||saved.geminiModel;
+ const openaiModel=$('#openaiModelInput').value.trim()||saved.openaiModel;
  if(provider==='openai'){
   if(!openaiKey)throw new Error('أدخل مفتاح OpenAI أولًا.');
   const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${openaiKey}`},body:JSON.stringify({model:openaiModel,messages:[{role:'user',content:'رد بكلمة «جاهز» فقط.'}]})});
