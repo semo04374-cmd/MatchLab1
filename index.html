@@ -38,6 +38,10 @@
     .result{white-space:pre-wrap;line-height:1.75;background:#100f0c;border:1px solid #393229;border-radius:8px;padding:14px;min-height:90px}
     .tabs{display:flex;gap:5px;overflow-x:auto;padding-bottom:8px}.tabs button{white-space:nowrap}
     .tabs button.active{background:var(--gold);color:#17140f}
+    .chat-log{height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:10px;background:#11100d;border:1px solid #393229;border-radius:10px;margin:10px 0}
+    .chat-message{padding:9px 12px;border-radius:10px;font-size:.86rem;line-height:1.6;max-width:92%;white-space:pre-wrap}
+    .chat-message.user{background:rgba(212,175,55,.16);border:1px solid var(--gold);color:var(--gold2);align-self:flex-end}
+    .chat-message.assistant{background:var(--panel);border:1px solid var(--border);color:var(--text);align-self:flex-start}
     .hidden{display:none!important}.muted{color:var(--muted)}.status{font-size:13px;color:var(--muted)}
     .modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
     .modal.open{display:flex}.modal .card{width:min(620px,100%);max-height:90vh;overflow:auto}
@@ -164,20 +168,39 @@ function bindKeyVisibility(inputId,buttonId){
 }
 bindKeyVisibility('geminiApiKeyInput','toggleGeminiKey');
 bindKeyVisibility('openaiApiKeyInput','toggleOpenAIKey');
-async function testProvider(provider){
+async function testKeyWithProvider(provider){
+ const geminiKey=$('#geminiApiKeyInput').value.trim();
+ const openaiKey=$('#openaiApiKeyInput').value.trim();
+ const openaiModel=$('#openaiModelInput').value.trim()||'gpt-4.1-mini';
+ if(provider==='openai'){
+  if(!openaiKey)throw new Error('أدخل مفتاح OpenAI أولًا.');
+  const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${openaiKey}`},body:JSON.stringify({model:openaiModel,messages:[{role:'user',content:'رد بكلمة «جاهز» فقط.'}]})});
+  const data=await r.json();
+  if(!r.ok)throw new Error(data.error?.message||`OpenAI request failed (${r.status})`);
+  return data.choices?.[0]?.message?.content||'لم يُرجع النموذج نصًا.';
+ }
+ if(!geminiKey)throw new Error('أدخل مفتاح Gemini أولًا.');
+ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'رد بكلمة «جاهز» فقط.'}]}]})});
+ const data=await r.json();
+ if(!r.ok)throw new Error(data.error?.message||`Gemini request failed (${r.status})`);
+ return data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('\n')||'لم يُرجع النموذج نصًا.';
+}
+async function testProvider(provider,closeOnSuccess=false){
  const status=$('#providerTestStatus');
  status.textContent=`جارٍ اختبار ${provider==='openai'?'OpenAI':'Gemini'}...`;
  try{
   $('#providerSelect').value=provider;
+  const result=await testKeyWithProvider(provider);
   setSettings(false);
-  const result=provider==='openai'?await openaiDirect('رد بكلمة «جاهز» فقط.',null):await geminiDirect('رد بكلمة «جاهز» فقط.',null);
-  status.textContent=`نجح اختبار ${provider==='openai'?'OpenAI':'Gemini'}: ${result}`;
+  status.textContent=`نجح الاختبار وحُفظ إعداد ${provider==='openai'?'OpenAI':'Gemini'}: ${result}`;
+  if(closeOnSuccess)$('#settingsModal').classList.remove('open');
  }catch(error){
   status.textContent=`فشل اختبار ${provider==='openai'?'OpenAI':'Gemini'}: ${error.message}`;
  }
 }
 $('#testGemini').onclick=()=>testProvider('gemini');
 $('#testOpenAI').onclick=()=>testProvider('openai');
+$('#saveSettings').onclick=()=>testProvider($('#providerSelect').value,true);
 
 const commonPrompt=`أنت محلل مباريات كرة قدم. افصل الحقائق الموثقة عن تقديراتك وملاحظات المستخدم والتوقعات الاحتمالية. اذكر عدم اليقين، ولا تقدم قياسات فسيولوجية أو نتائج رسمية.`;
 async function geminiDirect(prompt, inline){
@@ -216,8 +239,16 @@ function analyzeControls(extra=''){
  <div class="result" id="result" style="margin-top:14px">ستظهر النتيجة هنا.</div>`;
 }
 async function runPrompt(build,inline){
+ const run=$('#run'), prompt=$('#prompt');
+ if(run)run.disabled=true;
+ if(prompt&&!prompt.dataset.shortcutBound){
+  prompt.dataset.shortcutBound='1';
+  prompt.addEventListener('keydown',e=>{
+   if((e.ctrlKey||e.metaKey)&&e.key==='Enter')run?.click();
+  });
+ }
  $('#status').textContent='جاري التحليل...';$('#result').textContent='';
- try{$('#result').textContent=await gemini(await build(),inline)}catch(e){$('#result').textContent='خطأ: '+e.message}finally{$('#status').textContent=''}
+ try{$('#result').textContent=await gemini(await build(),inline)}catch(e){$('#result').textContent='خطأ: '+e.message}finally{$('#status').textContent='';if(run)run.disabled=false}
 }
 function genericRoute(kind){
  const configs={
@@ -241,10 +272,36 @@ function videoControls(){
 function reportsRoute(){
  const tabs=['الملخص','الإحصاءات','اللاعبون','التشكيل','الأداء','الفرص','الدفاع','الهجوم','المنافس','المصادر'];
  main.innerHTML=pageShell('التقارير والإحصائيات','10 أقسام منظمة ومحادثة مساعد.',`<div class="tabs">${tabs.map((t,i)=>`<button class="btn ${i?'':'active'}" data-tab="${i}">${t}</button>`).join('')}</div>
- ${analyzeControls()}<div class="field"><label>محادثة متابعة</label><textarea id="chat" placeholder="اسأل عن التقرير أو اطلب توضيحًا..."></textarea></div><button class="btn" id="chatRun">إرسال إلى المساعد</button>`);
+ ${analyzeControls()}<div class="card"><h2>محادثة متابعة</h2><div id="chatLog" class="chat-log" aria-live="polite"></div><div class="field"><label for="chat">رسالتك للمساعد</label><textarea id="chat" placeholder="اسأل عن التقرير أو اطلب توضيحًا..."></textarea></div><button class="btn" id="chatRun">إرسال إلى المساعد</button><span id="chatStatus" class="status"></span></div>`);
  let active=0;document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');active=+b.dataset.tab});
  $('#run').onclick=()=>runPrompt(()=>`أنشئ قسم "${tabs[active]}" من التقرير بناءً على:\n${$('#prompt').value}`);
- $('#chatRun').onclick=()=>runPrompt(()=>`بناءً على نص التقرير التالي:\n${$('#result').textContent}\n\nالرد على: ${$('#chat').value}`);
+ const appendChat=(role,text)=>{
+  const message=document.createElement('div');
+  message.className=`chat-message ${role==='user'?'user':'assistant'}`;
+  message.textContent=text;
+  $('#chatLog').appendChild(message);
+  $('#chatLog').scrollTop=$('#chatLog').scrollHeight;
+ };
+ $('#chat').addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter')$('#chatRun').click();
+ });
+ $('#chatRun').onclick=async()=>{
+  const text=$('#chat').value.trim();
+  if(!text)return;
+  appendChat('user',text);
+  $('#chat').value='';
+  $('#chatRun').disabled=true;
+  $('#chatStatus').textContent='المساعد يكتب...';
+  try{
+   const response=await gemini(`بناءً على نص التقرير التالي:\n${$('#result').textContent}\n\nالرد على سؤال المستخدم:\n${text}`);
+   appendChat('assistant',response);
+  }catch(error){
+   appendChat('assistant',`خطأ: ${error.message}`);
+  }finally{
+   $('#chatRun').disabled=false;
+   $('#chatStatus').textContent='';
+  }
+ };
 }
 function videoRoute(kind){
  const title=kind==='team-analysis'?'تحليل فريق بالفيديو فقط':'تحليل فيديو فقط';
