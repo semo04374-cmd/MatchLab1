@@ -53,6 +53,7 @@
 <header>
   <div class="brand"><i>ML</i><span>MatchLab</span></div>
   <div class="nav-actions">
+    <span class="status-pill" id="keyStatus">فحص المفتاح</span>
     <button id="homeBtn" class="active">الرئيسية</button>
     <div class="dropdown" id="servicesMenu">
       <button id="servicesBtn">الخدمات⌄</button>
@@ -68,10 +69,14 @@
 <div class="modal" id="settingsModal" role="dialog" aria-modal="true">
   <div class="card">
     <h2>إعدادات Gemini</h2>
-    <div class="field"><label>Gemini API Key</label><input id="apiKey" type="password" autocomplete="off" placeholder="مفتاح API شخصي"></div>
-    <div class="field check"><input id="rememberKey" type="checkbox" style="width:auto"><label for="rememberKey">حفظ المفتاح في localStorage على هذا الجهاز</label></div>
-    <div class="field check"><input id="useSearch" type="checkbox" style="width:auto"><label for="useSearch">تفعيل بحث Google (إن كان مدعومًا بالحساب والنموذج)</label></div>
-    <p class="muted">يُرسل المفتاح مباشرةً من المتصفح إلى Google ولا يتم تضمينه في المستودع.</p>
+    <div class="gemini-key-row">
+      <label class="form-label" for="geminiApiKeyInput">Gemini API Key</label>
+      <div class="row"><input id="geminiApiKeyInput" type="password" autocomplete="off" placeholder="مفتاح API شخصي"></div>
+      <small>يُرسل المفتاح مباشرةً من المتصفح إلى Google ولا يُضمّن في المستودع.</small>
+    </div>
+    <label class="gemini-save-option" for="rememberKey"><input id="rememberKey" type="checkbox"><span>حفظ المفتاح في localStorage على هذا الجهاز</span></label>
+    <label class="gemini-save-option" for="useSearch"><input id="useSearch" type="checkbox"><span>تفعيل بحث Google (إن كان مدعومًا بالحساب والنموذج)</span></label>
+    <p class="privacy-note"><strong>تنبيه الخصوصية:</strong> يمكن لبرامج النصية تعمل على الموقع قراءة localStorage؛ لا تستخدم الحفظ على جهاز مشترك.</p>
     <div style="display:flex;gap:8px"><button class="btn primary" id="saveSettings">حفظ</button><button class="btn" id="closeSettings">إغلاق</button></div>
   </div>
 </div>
@@ -106,13 +111,19 @@ function getSettings(){
  return {key, remember:!!localStorage.getItem('matchlab_key'), search:localStorage.getItem('matchlab_search')==='1'};
 }
 function setSettings(){
- const key=$('#apiKey').value.trim(), remember=$('#rememberKey').checked, search=$('#useSearch').checked;
+ const key=$('#geminiApiKeyInput').value.trim(), remember=$('#rememberKey').checked, search=$('#useSearch').checked;
  localStorage.removeItem('matchlab_key'); sessionStorage.removeItem('matchlab_key');
  if(remember)localStorage.setItem('matchlab_key',key); else sessionStorage.setItem('matchlab_key',key);
  localStorage.setItem('matchlab_search',search?'1':'0');
- $('#settingsModal').classList.remove('open'); return key;
+ $('#settingsModal').classList.remove('open'); updateKeyStatus(); return key;
 }
-function openSettings(){const s=getSettings();$('#apiKey').value=s.key;$('#rememberKey').checked=s.remember;$('#useSearch').checked=s.search;$('#settingsModal').classList.add('open')}
+function updateKeyStatus(){
+ const ready=!!getSettings().key, status=$('#keyStatus');
+ status.textContent=ready?'Gemini جاهز':'Gemini غير مضبوط';
+ status.dataset.ready=String(ready);
+ document.querySelectorAll('[data-service-key-status]').forEach(node=>{node.textContent=ready?'جاهز':'غير مضبوط'});
+}
+function openSettings(){const s=getSettings();$('#geminiApiKeyInput').value=s.key;$('#rememberKey').checked=s.remember;$('#useSearch').checked=s.search;$('#settingsModal').classList.add('open')}
 $('#settingsBtn').onclick=openSettings;$('#closeSettings').onclick=()=>$('#settingsModal').classList.remove('open');$('#saveSettings').onclick=setSettings;
 
 const commonPrompt=`أنت محلل مباريات كرة قدم. افصل الحقائق الموثقة عن تقديراتك وملاحظات المستخدم والتوقعات الاحتمالية. اذكر عدم اليقين، ولا تقدم قياسات فسيولوجية أو نتائج رسمية.`;
@@ -131,7 +142,7 @@ async function gemini(prompt, inline){
 function fileBase64(file){
  return new Promise((resolve,reject)=>{const r=new FileReader;r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(file)});
 }
-function pageShell(title,desc,content){return `<h1>${title}</h1><p class="muted">${desc}</p>${content}`}
+function pageShell(title,desc,content){return `<h1>${title}</h1><p class="muted">${desc}</p><div class="gemini-key-row"><div class="row" style="justify-content:space-between"><small>حالة Gemini: <b data-service-key-status>غير مضبوط</b></small><button class="btn" type="button" onclick="openSettings()">إدارة المفتاح والإعدادات</button></div></div>${content}`}
 function analyzeControls(extra=''){
  return `<div class="field"><label>السياق أو السؤال</label><textarea id="prompt" placeholder="اكتب بيانات المباراة، التوقيتات، أو ما تريد تحليله..."></textarea></div>${extra}
  <button class="btn primary" id="run">تشغيل التحليل</button><span class="status" id="status"></span>
@@ -244,7 +255,9 @@ function route(){
  else if(routeName==='match-simulation')matchRoute();
  else if(routeName==='signal-export')signalExportRoute();
 }
-window.addEventListener('hashchange',route);route();
+window.addEventListener('hashchange',()=>{route();updateKeyStatus()});
+route();
+updateKeyStatus();
 </script>
 </body>
 </html>
