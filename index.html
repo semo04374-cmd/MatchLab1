@@ -213,9 +213,14 @@ async function testKeyWithProvider(provider){
   return data.choices?.[0]?.message?.content||'لم يُرجع النموذج نصًا.';
  }
  if(!geminiKey)throw new Error('أدخل مفتاح Gemini أولًا.');
+ if(!/^AIza[A-Za-z0-9_-]{20,}$/.test(geminiKey))throw new Error('تنسيق مفتاح Gemini غير صالح محليًا؛ مفاتيح Gemini API المستخدمة عادةً تبدأ بـ AIza ولا تحتوي مسافات.');
  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'رد بكلمة «جاهز» فقط.'}]}]})});
  const data=await r.json();
- if(!r.ok)throw new Error(data.error?.message||`Gemini request failed (${r.status})`);
+ if(!r.ok){
+  const message=data.error?.message||`Gemini request failed (${r.status})`;
+  if(/API key not valid/i.test(message))throw new Error('رفض Gemini المفتاح: المفتاح غير صالح أو ملغى أو غير تابع لمشروع مفعّل له Generative Language API. أنشئ مفتاحًا جديدًا من AI Studio للمشروع الصحيح، وتحقق من قيود HTTP referrer/API وأن المفتاح من Google AI وليس Vertex.');
+  throw new Error(message);
+ }
  return data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('\n')||'لم يُرجع النموذج نصًا.';
 }
 async function testProvider(provider,closeOnSuccess=false){
@@ -247,13 +252,18 @@ const commonPrompt=`أنت محلل مباريات كرة قدم. افصل ال�
 async function geminiDirect(prompt, inline){
  const s=getSettings();
  if(!s.geminiKey)throw new Error('أضف مفتاح Gemini من الصفحة الرئيسية أولًا.');
+ if(!/^AIza[A-Za-z0-9_-]{20,}$/.test(s.geminiKey))throw new Error('تنسيق مفتاح Gemini غير صالح محليًا.');
  const parts=[{text:commonPrompt+'\n\n'+prompt}];
  if(inline?.base64) parts.push({inline_data:{mime_type:inline.type,data:inline.base64}});
  const body={contents:[{parts}]};
  if(s.search) body.tools=[{google_search:{}}];
  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(s.geminiModel)}:generateContent?key=${encodeURIComponent(s.geminiKey)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const data=await r.json();
- if(!r.ok) throw new Error(data.error?.message||`Gemini request failed (${r.status})`);
+ if(!r.ok){
+  const message=data.error?.message||`Gemini request failed (${r.status})`;
+  if(/API key not valid/i.test(message))throw new Error('رفض Gemini المفتاح: المفتاح غير صالح أو ملغى أو غير تابع لمشروع مفعّل له API. أنشئ مفتاحًا جديدًا وتحقق من قيود المفتاح ومرجع الموقع.');
+  throw new Error(message);
+ }
  return data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('\n')||'لم يُرجع النموذج نصًا.';
 }
 async function openaiDirect(prompt, inline){
