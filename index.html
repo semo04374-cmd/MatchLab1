@@ -84,6 +84,7 @@
       <label class="form-label" for="geminiApiKeyInput">Gemini API Key</label>
       <div class="row"><input id="geminiApiKeyInput" type="password" autocomplete="off" placeholder="مفتاح API شخصي"><button class="btn" id="toggleGeminiKey" type="button" aria-label="إظهار أو إخفاء مفتاح Gemini">إظهار</button></div>
       <small id="geminiKeyState">لم يتم إدخال أو اكتشاف مفتاح Gemini.</small>
+      <button class="btn" id="clearGeminiKey" type="button">مسح مفتاح Gemini المحفوظ</button>
       <div class="field" style="margin-top:8px"><label for="geminiModelInput">نموذج Gemini</label><input id="geminiModelInput" type="text" value="gemini-3.5-flash-lite" autocomplete="off"></div>
       <small>يُرسل المفتاح مباشرةً من المتصفح إلى Google ولا يُضمّن في المستودع.</small>
     </div>
@@ -91,6 +92,7 @@
       <label class="form-label" for="openaiApiKeyInput">OpenAI API Key</label>
       <div class="row"><input id="openaiApiKeyInput" type="password" autocomplete="off" placeholder="مفتاح OpenAI منفصل"><button class="btn" id="toggleOpenAIKey" type="button" aria-label="إظهار أو إخفاء مفتاح OpenAI">إظهار</button></div>
       <small id="openaiKeyState">لم يتم إدخال أو اكتشاف مفتاح OpenAI.</small>
+      <button class="btn" id="clearOpenAIKey" type="button">مسح مفتاح OpenAI المحفوظ</button>
       <div class="field" style="margin-top:8px"><label for="openaiModelInput">نموذج OpenAI</label><input id="openaiModelInput" type="text" value="gpt-4.1-mini" autocomplete="off"></div>
       <small>يُرسل المفتاح مباشرةً من المتصفح إلى OpenAI ولا يُضمّن في المستودع.</small>
     </div>
@@ -182,6 +184,18 @@ function bindKeyVisibility(inputId,buttonId){
 }
 bindKeyVisibility('geminiApiKeyInput','toggleGeminiKey');
 bindKeyVisibility('openaiApiKeyInput','toggleOpenAIKey');
+function clearStoredKey(provider){
+ const providerName=provider==='openai'?'OpenAI':'Gemini';
+ const inputId=provider==='openai'?'openaiApiKeyInput':'geminiApiKeyInput';
+ const keys=[provider==='openai'?'matchlab_openai_key':'matchlab_gemini_key'];
+ if(provider==='gemini')keys.push('matchlab_key');
+ keys.forEach(key=>{localStorage.removeItem(key);sessionStorage.removeItem(key)});
+ $('#'+inputId).value='';
+ updateKeyStatus();
+ $('#providerTestStatus').textContent=`تم مسح مفتاح ${providerName} المحفوظ من هذا الأصل.`;
+}
+$('#clearGeminiKey').onclick=()=>clearStoredKey('gemini');
+$('#clearOpenAIKey').onclick=()=>clearStoredKey('openai');
 async function testKeyWithProvider(provider){
  const saved=getSettings();
  const geminiKey=$('#geminiApiKeyInput').value.trim()||saved.geminiKey;
