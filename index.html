@@ -69,10 +69,23 @@
 <div class="modal" id="settingsModal" role="dialog" aria-modal="true">
   <div class="card">
     <h2>إعدادات Gemini</h2>
+    <div class="field">
+      <label for="providerSelect">مزود التحليل</label>
+      <select id="providerSelect">
+        <option value="gemini">Google Gemini</option>
+        <option value="openai">OpenAI</option>
+      </select>
+    </div>
     <div class="gemini-key-row">
       <label class="form-label" for="geminiApiKeyInput">Gemini API Key</label>
-      <div class="row"><input id="geminiApiKeyInput" type="password" autocomplete="off" placeholder="مفتاح API شخصي"></div>
+      <div class="row"><input id="geminiApiKeyInput" type="password" autocomplete="off" placeholder="مفتاح API شخصي"><button class="btn" id="toggleGeminiKey" type="button" aria-label="إظهار أو إخفاء مفتاح Gemini">إظهار</button></div>
       <small>يُرسل المفتاح مباشرةً من المتصفح إلى Google ولا يُضمّن في المستودع.</small>
+    </div>
+    <div class="gemini-key-row">
+      <label class="form-label" for="openaiApiKeyInput">OpenAI API Key</label>
+      <div class="row"><input id="openaiApiKeyInput" type="password" autocomplete="off" placeholder="مفتاح OpenAI منفصل"><button class="btn" id="toggleOpenAIKey" type="button" aria-label="إظهار أو إخفاء مفتاح OpenAI">إظهار</button></div>
+      <div class="field" style="margin-top:8px"><label for="openaiModelInput">نموذج OpenAI</label><input id="openaiModelInput" type="text" value="gpt-4.1-mini" autocomplete="off"></div>
+      <small>يُرسل المفتاح مباشرةً من المتصفح إلى OpenAI ولا يُضمّن في المستودع.</small>
     </div>
     <label class="gemini-save-option" for="rememberKey"><input id="rememberKey" type="checkbox"><span>حفظ المفتاح في localStorage على هذا الجهاز</span></label>
     <label class="gemini-save-option" for="useSearch"><input id="useSearch" type="checkbox"><span>تفعيل بحث Google (إن كان مدعومًا بالحساب والنموذج)</span></label>
@@ -107,37 +120,75 @@ $('#homeBtn').onclick=()=>{location.hash='';dashboardRoute()};
 document.addEventListener('click',e=>{if(!e.target.closest('#servicesMenu'))$('#servicesMenu').classList.remove('open')});
 const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function getSettings(){
- let key=sessionStorage.getItem('matchlab_key')||localStorage.getItem('matchlab_key')||'';
- return {key, remember:!!localStorage.getItem('matchlab_key'), search:localStorage.getItem('matchlab_search')==='1'};
+ const geminiKey=sessionStorage.getItem('matchlab_gemini_key')||localStorage.getItem('matchlab_gemini_key')||sessionStorage.getItem('matchlab_key')||localStorage.getItem('matchlab_key')||'';
+ const openaiKey=sessionStorage.getItem('matchlab_openai_key')||localStorage.getItem('matchlab_openai_key')||'';
+ const provider=sessionStorage.getItem('matchlab_provider')||localStorage.getItem('matchlab_provider')||'gemini';
+ const openaiModel=sessionStorage.getItem('matchlab_openai_model')||localStorage.getItem('matchlab_openai_model')||'gpt-4.1-mini';
+ return {key:provider==='openai'?openaiKey:geminiKey,geminiKey,openaiKey,provider,openaiModel,remember:!!(localStorage.getItem('matchlab_gemini_key')||localStorage.getItem('matchlab_openai_key')||localStorage.getItem('matchlab_key')),search:localStorage.getItem('matchlab_search')==='1'};
 }
 function setSettings(){
- const key=$('#geminiApiKeyInput').value.trim(), remember=$('#rememberKey').checked, search=$('#useSearch').checked;
- localStorage.removeItem('matchlab_key'); sessionStorage.removeItem('matchlab_key');
- if(remember)localStorage.setItem('matchlab_key',key); else sessionStorage.setItem('matchlab_key',key);
+ const geminiKey=$('#geminiApiKeyInput').value.trim(), openaiKey=$('#openaiApiKeyInput').value.trim(), provider=$('#providerSelect').value, openaiModel=$('#openaiModelInput').value.trim()||'gpt-4.1-mini', remember=$('#rememberKey').checked, search=$('#useSearch').checked;
+ ['matchlab_gemini_key','matchlab_openai_key','matchlab_provider','matchlab_openai_model','matchlab_key'].forEach(key=>{localStorage.removeItem(key);sessionStorage.removeItem(key)});
+ if(remember){
+  if(geminiKey)localStorage.setItem('matchlab_gemini_key',geminiKey);
+  if(openaiKey)localStorage.setItem('matchlab_openai_key',openaiKey);
+  localStorage.setItem('matchlab_provider',provider);
+  localStorage.setItem('matchlab_openai_model',openaiModel);
+ }else{
+  if(geminiKey)sessionStorage.setItem('matchlab_gemini_key',geminiKey);
+  if(openaiKey)sessionStorage.setItem('matchlab_openai_key',openaiKey);
+  sessionStorage.setItem('matchlab_provider',provider);
+  sessionStorage.setItem('matchlab_openai_model',openaiModel);
+ }
  localStorage.setItem('matchlab_search',search?'1':'0');
  $('#settingsModal').classList.remove('open'); updateKeyStatus(); return key;
 }
 function updateKeyStatus(){
- const ready=!!getSettings().key, status=$('#keyStatus');
- status.textContent=ready?'Gemini جاهز':'Gemini غير مضبوط';
+ const s=getSettings(), ready=!!s.key, label=s.provider==='openai'?'OpenAI':'Gemini', status=$('#keyStatus');
+ status.textContent=ready?`${label} جاهز`:`${label} غير مضبوط`;
  status.dataset.ready=String(ready);
  document.querySelectorAll('[data-service-key-status]').forEach(node=>{node.textContent=ready?'جاهز':'غير مضبوط'});
 }
-function openSettings(){const s=getSettings();$('#geminiApiKeyInput').value=s.key;$('#rememberKey').checked=s.remember;$('#useSearch').checked=s.search;$('#settingsModal').classList.add('open')}
+function openSettings(){const s=getSettings();$('#geminiApiKeyInput').value=s.geminiKey;$('#openaiApiKeyInput').value=s.openaiKey;$('#openaiModelInput').value=s.openaiModel;$('#providerSelect').value=s.provider;$('#rememberKey').checked=s.remember;$('#useSearch').checked=s.search;$('#settingsModal').classList.add('open')}
 $('#settingsBtn').onclick=openSettings;$('#closeSettings').onclick=()=>$('#settingsModal').classList.remove('open');$('#saveSettings').onclick=setSettings;
+function bindKeyVisibility(inputId,buttonId){
+ const input=$('#'+inputId), button=$('#'+buttonId);
+ button.onclick=()=>{
+  const hidden=input.type==='password';
+  input.type=hidden?'text':'password';
+  button.textContent=hidden?'إخفاء':'إظهار';
+  button.setAttribute('aria-pressed',String(hidden));
+ };
+}
+bindKeyVisibility('geminiApiKeyInput','toggleGeminiKey');
+bindKeyVisibility('openaiApiKeyInput','toggleOpenAIKey');
 
 const commonPrompt=`أنت محلل مباريات كرة قدم. افصل الحقائق الموثقة عن تقديراتك وملاحظات المستخدم والتوقعات الاحتمالية. اذكر عدم اليقين، ولا تقدم قياسات فسيولوجية أو نتائج رسمية.`;
-async function gemini(prompt, inline){
+async function geminiDirect(prompt, inline){
  const s=getSettings();
- if(!s.key){openSettings();throw new Error('أدخل مفتاح Gemini API في لوحة الإعدادات.')}
+ if(!s.geminiKey){openSettings();throw new Error('أدخل مفتاح Gemini API في لوحة الإعدادات.')}
  const parts=[{text:commonPrompt+'\n\n'+prompt}];
  if(inline?.base64) parts.push({inline_data:{mime_type:inline.type,data:inline.base64}});
  const body={contents:[{parts}]};
  if(s.search) body.tools=[{google_search:{}}];
- const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(s.key)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(s.geminiKey)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const data=await r.json();
  if(!r.ok) throw new Error(data.error?.message||`Gemini request failed (${r.status})`);
  return data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('\n')||'لم يُرجع النموذج نصًا.';
+}
+async function openaiDirect(prompt, inline){
+ const s=getSettings();
+ if(!s.openaiKey){openSettings();throw new Error('أدخل مفتاح OpenAI API في لوحة الإعدادات.')}
+ const content=[{type:'text',text:commonPrompt+'\n\n'+prompt+(inline?.base64&&inline.type?.startsWith('video/')?' \nملاحظة: هذا المزود لا يستقبل ملف الفيديو المضمّن عبر هذه الواجهة.':'')}];
+ if(inline?.base64&&inline.type?.startsWith('image/'))content.push({type:'image_url',image_url:{url:`data:${inline.type};base64,${inline.base64}`}});
+ const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${s.openaiKey}`},body:JSON.stringify({model:s.openaiModel,messages:[{role:'user',content}]})});
+ const data=await r.json();
+ if(!r.ok)throw new Error(data.error?.message||`OpenAI request failed (${r.status})`);
+ return data.choices?.[0]?.message?.content||'لم يُرجع النموذج نصًا.';
+}
+async function gemini(prompt,inline){
+ const s=getSettings();
+ return s.provider==='openai'?openaiDirect(prompt,inline):geminiDirect(prompt,inline);
 }
 function fileBase64(file){
  return new Promise((resolve,reject)=>{const r=new FileReader;r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(file)});
