@@ -68,7 +68,7 @@
 </div>
 <div class="modal" id="settingsModal" role="dialog" aria-modal="true">
   <div class="card">
-    <h2>إعدادات Gemini</h2>
+    <h2>إعدادات مزوّدي التحليل</h2>
     <div class="field">
       <label for="providerSelect">مزود التحليل</label>
       <select id="providerSelect">
@@ -90,7 +90,8 @@
     <label class="gemini-save-option" for="rememberKey"><input id="rememberKey" type="checkbox"><span>حفظ المفتاح في localStorage على هذا الجهاز</span></label>
     <label class="gemini-save-option" for="useSearch"><input id="useSearch" type="checkbox"><span>تفعيل بحث Google (إن كان مدعومًا بالحساب والنموذج)</span></label>
     <p class="privacy-note"><strong>تنبيه الخصوصية:</strong> يمكن لبرامج النصية تعمل على الموقع قراءة localStorage؛ لا تستخدم الحفظ على جهاز مشترك.</p>
-    <div style="display:flex;gap:8px"><button class="btn primary" id="saveSettings">حفظ</button><button class="btn" id="closeSettings">إغلاق</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="saveSettings">حفظ</button><button class="btn" id="testGemini" type="button">اختبار Gemini</button><button class="btn" id="testOpenAI" type="button">اختبار OpenAI</button><button class="btn" id="closeSettings">إغلاق</button></div>
+    <p id="providerTestStatus" class="muted" style="margin-top:10px"></p>
   </div>
 </div>
 <script>
@@ -126,7 +127,7 @@ function getSettings(){
  const openaiModel=sessionStorage.getItem('matchlab_openai_model')||localStorage.getItem('matchlab_openai_model')||'gpt-4.1-mini';
  return {key:provider==='openai'?openaiKey:geminiKey,geminiKey,openaiKey,provider,openaiModel,remember:!!(localStorage.getItem('matchlab_gemini_key')||localStorage.getItem('matchlab_openai_key')||localStorage.getItem('matchlab_key')),search:localStorage.getItem('matchlab_search')==='1'};
 }
-function setSettings(){
+function setSettings(close=true){
  const geminiKey=$('#geminiApiKeyInput').value.trim(), openaiKey=$('#openaiApiKeyInput').value.trim(), provider=$('#providerSelect').value, openaiModel=$('#openaiModelInput').value.trim()||'gpt-4.1-mini', remember=$('#rememberKey').checked, search=$('#useSearch').checked;
  ['matchlab_gemini_key','matchlab_openai_key','matchlab_provider','matchlab_openai_model','matchlab_key'].forEach(key=>{localStorage.removeItem(key);sessionStorage.removeItem(key)});
  if(remember){
@@ -141,7 +142,8 @@ function setSettings(){
   sessionStorage.setItem('matchlab_openai_model',openaiModel);
  }
  localStorage.setItem('matchlab_search',search?'1':'0');
- $('#settingsModal').classList.remove('open'); updateKeyStatus(); return key;
+ if(close)$('#settingsModal').classList.remove('open');
+ updateKeyStatus(); return provider==='openai'?openaiKey:geminiKey;
 }
 function updateKeyStatus(){
  const s=getSettings(), ready=!!s.key, label=s.provider==='openai'?'OpenAI':'Gemini', status=$('#keyStatus');
@@ -162,6 +164,20 @@ function bindKeyVisibility(inputId,buttonId){
 }
 bindKeyVisibility('geminiApiKeyInput','toggleGeminiKey');
 bindKeyVisibility('openaiApiKeyInput','toggleOpenAIKey');
+async function testProvider(provider){
+ const status=$('#providerTestStatus');
+ status.textContent=`جارٍ اختبار ${provider==='openai'?'OpenAI':'Gemini'}...`;
+ try{
+  $('#providerSelect').value=provider;
+  setSettings(false);
+  const result=provider==='openai'?await openaiDirect('رد بكلمة «جاهز» فقط.',null):await geminiDirect('رد بكلمة «جاهز» فقط.',null);
+  status.textContent=`نجح اختبار ${provider==='openai'?'OpenAI':'Gemini'}: ${result}`;
+ }catch(error){
+  status.textContent=`فشل اختبار ${provider==='openai'?'OpenAI':'Gemini'}: ${error.message}`;
+ }
+}
+$('#testGemini').onclick=()=>testProvider('gemini');
+$('#testOpenAI').onclick=()=>testProvider('openai');
 
 const commonPrompt=`أنت محلل مباريات كرة قدم. افصل الحقائق الموثقة عن تقديراتك وملاحظات المستخدم والتوقعات الاحتمالية. اذكر عدم اليقين، ولا تقدم قياسات فسيولوجية أو نتائج رسمية.`;
 async function geminiDirect(prompt, inline){
@@ -193,7 +209,7 @@ async function gemini(prompt,inline){
 function fileBase64(file){
  return new Promise((resolve,reject)=>{const r=new FileReader;r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(file)});
 }
-function pageShell(title,desc,content){return `<h1>${title}</h1><p class="muted">${desc}</p><div class="gemini-key-row"><div class="row" style="justify-content:space-between"><small>حالة Gemini: <b data-service-key-status>غير مضبوط</b></small><button class="btn" type="button" onclick="openSettings()">إدارة المفتاح والإعدادات</button></div></div>${content}`}
+function pageShell(title,desc,content){return `<h1>${title}</h1><p class="muted">${desc}</p><div class="gemini-key-row"><div class="row" style="justify-content:space-between"><small>حالة مزوّد التحليل: <b data-service-key-status>غير مضبوط</b></small><button class="btn" type="button" onclick="openSettings()">إدارة المفاتيح والإعدادات</button></div></div>${content}`}
 function analyzeControls(extra=''){
  return `<div class="field"><label>السياق أو السؤال</label><textarea id="prompt" placeholder="اكتب بيانات المباراة، التوقيتات، أو ما تريد تحليله..."></textarea></div>${extra}
  <button class="btn primary" id="run">تشغيل التحليل</button><span class="status" id="status"></span>
