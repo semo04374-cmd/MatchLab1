@@ -83,12 +83,14 @@
     <div class="gemini-key-row">
       <label class="form-label" for="geminiApiKeyInput">Gemini API Key</label>
       <div class="row"><input id="geminiApiKeyInput" type="password" autocomplete="off" placeholder="مفتاح API شخصي"><button class="btn" id="toggleGeminiKey" type="button" aria-label="إظهار أو إخفاء مفتاح Gemini">إظهار</button></div>
+      <small id="geminiKeyState">لم يتم إدخال أو اكتشاف مفتاح Gemini.</small>
       <div class="field" style="margin-top:8px"><label for="geminiModelInput">نموذج Gemini</label><input id="geminiModelInput" type="text" value="gemini-3.5-flash-lite" autocomplete="off"></div>
       <small>يُرسل المفتاح مباشرةً من المتصفح إلى Google ولا يُضمّن في المستودع.</small>
     </div>
     <div class="gemini-key-row">
       <label class="form-label" for="openaiApiKeyInput">OpenAI API Key</label>
       <div class="row"><input id="openaiApiKeyInput" type="password" autocomplete="off" placeholder="مفتاح OpenAI منفصل"><button class="btn" id="toggleOpenAIKey" type="button" aria-label="إظهار أو إخفاء مفتاح OpenAI">إظهار</button></div>
+      <small id="openaiKeyState">لم يتم إدخال أو اكتشاف مفتاح OpenAI.</small>
       <div class="field" style="margin-top:8px"><label for="openaiModelInput">نموذج OpenAI</label><input id="openaiModelInput" type="text" value="gpt-4.1-mini" autocomplete="off"></div>
       <small>يُرسل المفتاح مباشرةً من المتصفح إلى OpenAI ولا يُضمّن في المستودع.</small>
     </div>
@@ -158,8 +160,16 @@ function updateKeyStatus(){
  status.textContent=ready?`${label} جاهز`:`${label} غير مضبوط`;
  status.dataset.ready=String(ready);
  document.querySelectorAll('[data-service-key-status]').forEach(node=>{node.textContent=ready?'جاهز':'غير مضبوط'});
+ const openaiState=$('#openaiKeyState');
+ if(openaiState){
+  openaiState.textContent=s.openaiKey?`مفتاح OpenAI مكتشف ومحفوظ: ${s.openaiKey.slice(0,4)}••••${s.openaiKey.slice(-4)}`:'لم يتم إدخال أو اكتشاف مفتاح OpenAI.';
+ }
+ const geminiState=$('#geminiKeyState');
+ if(geminiState){
+  geminiState.textContent=s.geminiKey?`مفتاح Gemini مكتشف ومحفوظ: ${s.geminiKey.slice(0,4)}••••${s.geminiKey.slice(-4)}`:'لم يتم إدخال أو اكتشاف مفتاح Gemini.';
+ }
 }
-function openSettings(){const s=getSettings();$('#geminiApiKeyInput').value=s.geminiKey;$('#geminiModelInput').value=s.geminiModel;$('#openaiApiKeyInput').value=s.openaiKey;$('#openaiModelInput').value=s.openaiModel;$('#providerSelect').value=s.provider;$('#rememberKey').checked=s.remember;$('#useSearch').checked=s.search;$('#settingsModal').classList.add('open')}
+function openSettings(){const s=getSettings();$('#geminiApiKeyInput').value=s.geminiKey;$('#geminiModelInput').value=s.geminiModel;$('#openaiApiKeyInput').value=s.openaiKey;$('#openaiModelInput').value=s.openaiModel;$('#providerSelect').value=s.provider;$('#rememberKey').checked=s.remember;$('#useSearch').checked=s.search;updateKeyStatus();$('#settingsModal').classList.add('open')}
 $('#settingsBtn').onclick=openSettings;$('#closeSettings').onclick=()=>$('#settingsModal').classList.remove('open');$('#saveSettings').onclick=setSettings;
 function bindKeyVisibility(inputId,buttonId){
  const input=$('#'+inputId), button=$('#'+buttonId);
@@ -196,11 +206,12 @@ async function testProvider(provider,closeOnSuccess=false){
  status.textContent=`جارٍ اختبار ${provider==='openai'?'OpenAI':'Gemini'}...`;
  try{
   $('#providerSelect').value=provider;
-  const result=await testKeyWithProvider(provider);
   setSettings(false);
+  const result=await testKeyWithProvider(provider);
   status.textContent=`نجح الاختبار وحُفظ إعداد ${provider==='openai'?'OpenAI':'Gemini'}: ${result}`;
   if(closeOnSuccess)$('#settingsModal').classList.remove('open');
  }catch(error){
+  setSettings(false);
   status.textContent=`فشل اختبار ${provider==='openai'?'OpenAI':'Gemini'}: ${error.message}`;
  }
 }
