@@ -135,11 +135,13 @@ function getSettings(){
  const provider=sessionStorage.getItem('matchlab_provider')||localStorage.getItem('matchlab_provider')||'gemini';
  const geminiModel=sessionStorage.getItem('matchlab_gemini_model')||localStorage.getItem('matchlab_gemini_model')||'gemini-3.5-flash-lite';
  const openaiModel=sessionStorage.getItem('matchlab_openai_model')||localStorage.getItem('matchlab_openai_model')||'gpt-4.1-mini';
- return {key:provider==='openai'?openaiKey:geminiKey,geminiKey,openaiKey,provider,geminiModel,openaiModel,remember:!!(localStorage.getItem('matchlab_gemini_key')||localStorage.getItem('matchlab_openai_key')||localStorage.getItem('matchlab_key')),search:localStorage.getItem('matchlab_search')==='1'};
+ const geminiVerified=(sessionStorage.getItem('matchlab_gemini_verified')||localStorage.getItem('matchlab_gemini_verified'))==='1';
+ const openaiVerified=(sessionStorage.getItem('matchlab_openai_verified')||localStorage.getItem('matchlab_openai_verified'))==='1';
+ return {key:provider==='openai'?openaiKey:geminiKey,geminiKey,openaiKey,provider,geminiModel,openaiModel,geminiVerified,openaiVerified,remember:!!(localStorage.getItem('matchlab_gemini_key')||localStorage.getItem('matchlab_openai_key')||localStorage.getItem('matchlab_key')),search:localStorage.getItem('matchlab_search')==='1'};
 }
 function setSettings(close=true){
  const geminiKey=$('#geminiApiKeyInput').value.trim(), openaiKey=$('#openaiApiKeyInput').value.trim(), provider=$('#providerSelect').value, geminiModel=$('#geminiModelInput').value.trim()||'gemini-3.5-flash-lite', openaiModel=$('#openaiModelInput').value.trim()||'gpt-4.1-mini', remember=$('#rememberKey').checked, search=$('#useSearch').checked;
- ['matchlab_gemini_key','matchlab_openai_key','matchlab_provider','matchlab_gemini_model','matchlab_openai_model','matchlab_key'].forEach(key=>{localStorage.removeItem(key);sessionStorage.removeItem(key)});
+ ['matchlab_gemini_key','matchlab_openai_key','matchlab_provider','matchlab_gemini_model','matchlab_openai_model','matchlab_gemini_verified','matchlab_openai_verified','matchlab_key'].forEach(key=>{localStorage.removeItem(key);sessionStorage.removeItem(key)});
  if(remember){
   if(geminiKey)localStorage.setItem('matchlab_gemini_key',geminiKey);
   if(openaiKey)localStorage.setItem('matchlab_openai_key',openaiKey);
@@ -158,17 +160,17 @@ function setSettings(close=true){
  updateKeyStatus(); return provider==='openai'?openaiKey:geminiKey;
 }
 function updateKeyStatus(){
- const s=getSettings(), ready=!!s.key, label=s.provider==='openai'?'OpenAI':'Gemini', status=$('#keyStatus');
- status.textContent=ready?`${label} جاهز`:`${label} غير مضبوط`;
- status.dataset.ready=String(ready);
- document.querySelectorAll('[data-service-key-status]').forEach(node=>{node.textContent=ready?'جاهز':'غير مضبوط'});
+ const s=getSettings(), selectedKey=s.provider==='openai'?s.openaiKey:s.geminiKey, verified=s.provider==='openai'?s.openaiVerified:s.geminiVerified, label=s.provider==='openai'?'OpenAI':'Gemini', status=$('#keyStatus');
+ status.textContent=!selectedKey?`${label} غير مضبوط`:verified?`${label} تم التحقق`:`${label} محفوظ غير متحقق`;
+ status.dataset.ready=String(!!selectedKey&&verified);
+ document.querySelectorAll('[data-service-key-status]').forEach(node=>{node.textContent=!selectedKey?'غير مضبوط':verified?'تم التحقق':'محفوظ غير متحقق'});
  const openaiState=$('#openaiKeyState');
  if(openaiState){
-  openaiState.textContent=s.openaiKey?`مفتاح OpenAI مكتشف ومحفوظ: ${s.openaiKey.slice(0,4)}••••${s.openaiKey.slice(-4)}`:'لم يتم إدخال أو اكتشاف مفتاح OpenAI.';
+  openaiState.textContent=s.openaiKey?`مفتاح OpenAI ${s.openaiVerified?'تم التحقق منه':'محفوظ غير متحقق'}: ${s.openaiKey.slice(0,4)}••••${s.openaiKey.slice(-4)}`:'لم يتم إدخال أو اكتشاف مفتاح OpenAI.';
  }
  const geminiState=$('#geminiKeyState');
  if(geminiState){
-  geminiState.textContent=s.geminiKey?`مفتاح Gemini مكتشف ومحفوظ: ${s.geminiKey.slice(0,4)}••••${s.geminiKey.slice(-4)}`:'لم يتم إدخال أو اكتشاف مفتاح Gemini.';
+  geminiState.textContent=s.geminiKey?`مفتاح Gemini ${s.geminiVerified?'تم التحقق منه':'محفوظ غير متحقق'}: ${s.geminiKey.slice(0,4)}••••${s.geminiKey.slice(-4)}`:'لم يتم إدخال أو اكتشاف مفتاح Gemini.';
  }
 }
 function openSettings(){const s=getSettings();$('#geminiApiKeyInput').value=s.geminiKey;$('#geminiModelInput').value=s.geminiModel;$('#openaiApiKeyInput').value=s.openaiKey;$('#openaiModelInput').value=s.openaiModel;$('#providerSelect').value=s.provider;$('#rememberKey').checked=s.remember||(!s.geminiKey&&!s.openaiKey);$('#useSearch').checked=s.search;updateKeyStatus();$('#settingsModal').classList.add('open')}
@@ -189,6 +191,7 @@ function clearStoredKey(provider){
  const inputId=provider==='openai'?'openaiApiKeyInput':'geminiApiKeyInput';
  const keys=[provider==='openai'?'matchlab_openai_key':'matchlab_gemini_key'];
  if(provider==='gemini')keys.push('matchlab_key');
+ keys.push(provider==='openai'?'matchlab_openai_verified':'matchlab_gemini_verified');
  keys.forEach(key=>{localStorage.removeItem(key);sessionStorage.removeItem(key)});
  $('#'+inputId).value='';
  updateKeyStatus();
@@ -222,9 +225,16 @@ async function testProvider(provider,closeOnSuccess=false){
   $('#providerSelect').value=provider;
   setSettings(false);
   const result=await testKeyWithProvider(provider);
+  const verifiedKey=provider==='openai'?'matchlab_openai_verified':'matchlab_gemini_verified';
+  localStorage.removeItem(verifiedKey);sessionStorage.removeItem(verifiedKey);
+  (localStorage.getItem(provider==='openai'?'matchlab_openai_key':'matchlab_gemini_key')?localStorage:sessionStorage).setItem(verifiedKey,'1');
+  updateKeyStatus();
   status.textContent=`نجح الاختبار وحُفظ إعداد ${provider==='openai'?'OpenAI':'Gemini'}: ${result}`;
   if(closeOnSuccess)$('#settingsModal').classList.remove('open');
  }catch(error){
+  const verifiedKey=provider==='openai'?'matchlab_openai_verified':'matchlab_gemini_verified';
+  localStorage.removeItem(verifiedKey);sessionStorage.removeItem(verifiedKey);
+  updateKeyStatus();
   setSettings(false);
   status.textContent=`فشل اختبار ${provider==='openai'?'OpenAI':'Gemini'}: ${error.message}`;
  }
