@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11100d">
+  <title>MatchLab — منصة تحليل المباريات</title>
+  <style>
+    :root{--bg:#11100d;--panel:#1b1915;--panel2:#242019;--gold:#d6ad55;--gold2:#f0cf78;--text:#f5f1e8;--muted:#aaa396;--danger:#db6b62;--ok:#77b88b}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif}
+    button,input,textarea,select{font:inherit}
+    a{color:inherit;text-decoration:none}
+    header{height:68px;border-bottom:1px solid #393229;background:#15130f;display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:20}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:700}.brand i{width:28px;height:28px;border:2px solid var(--gold);border-radius:50%;display:grid;place-items:center;color:var(--gold)}
+    header button,.btn{border:1px solid #71613c;background:#252116;color:var(--text);border-radius:8px;padding:9px 13px;cursor:pointer}
+    header button:hover,.btn:hover{border-color:var(--gold)}
+    .app{display:grid;grid-template-columns:250px 1fr;min-height:calc(100vh - 68px)}
+    nav{border-left:1px solid #393229;background:#15130f;padding:16px 10px}
+    nav a{display:block;padding:10px 12px;border-radius:8px;color:var(--muted);font-size:14px;margin:3px 0}
+    nav a.active,nav a:hover{background:#292319;color:var(--gold2)}
+    main{padding:24px;min-width:0}
+    h1,h2,h3,p{margin-top:0} h1{font-size:25px;color:var(--gold2)} h2{font-size:18px}
+    .card{background:var(--panel);border:1px solid #393229;border-radius:12px;padding:18px;margin-bottom:16px}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .field{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}.field label{color:var(--muted);font-size:13px}
+    input,textarea,select{width:100%;background:#11100d;border:1px solid #4a4235;border-radius:8px;color:var(--text);padding:10px}
+    textarea{min-height:100px;resize:vertical}
+    input[type=file]{padding:7px}.check{flex-direction:row;align-items:center}
+    .primary{background:var(--gold);color:#17140f;border:0;font-weight:700}.primary:hover{background:var(--gold2)}
+    .result{white-space:pre-wrap;line-height:1.75;background:#100f0c;border:1px solid #393229;border-radius:8px;padding:14px;min-height:90px}
+    .tabs{display:flex;gap:5px;overflow-x:auto;padding-bottom:8px}.tabs button{white-space:nowrap}
+    .tabs button.active{background:var(--gold);color:#17140f}
+    .hidden{display:none!important}.muted{color:var(--muted)}.status{font-size:13px;color:var(--muted)}
+    .modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+    .modal.open{display:flex}.modal .card{width:min(620px,100%);max-height:90vh;overflow:auto}
+    .stage{position:relative;display:inline-block;max-width:100%;background:#080808}
+    video,.stage canvas{max-width:100%;max-height:60vh}.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+    .tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.meter{height:12px;background:#080808;border-radius:7px;overflow:hidden}.meter div{height:100%;width:0;background:var(--gold);transition:.08s}
+    @media(max-width:800px){.app{grid-template-columns:1fr}nav{position:fixed;right:0;bottom:0;left:0;border-left:0;border-top:1px solid #393229;display:flex;overflow-x:auto;padding:5px;z-index:30}nav a{white-space:nowrap;margin:2px}.grid{grid-template-columns:1fr}main{padding:16px 16px 78px}header{padding:0 12px}.brand span{display:none}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand"><i>ML</i><span>MatchLab</span></div>
+  <button id="settingsBtn">لوحة الإعدادات</button>
+</header>
+<div class="app">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+<div class="modal" id="settingsModal" role="dialog" aria-modal="true">
+  <div class="card">
+    <h2>إعدادات Gemini</h2>
+    <div class="field"><label>Gemini API Key</label><input id="apiKey" type="password" autocomplete="off" placeholder="مفتاح API شخصي"></div>
+    <div class="field check"><input id="rememberKey" type="checkbox" style="width:auto"><label for="rememberKey">حفظ المفتاح في localStorage على هذا الجهاز</label></div>
+    <div class="field check"><input id="useSearch" type="checkbox" style="width:auto"><label for="useSearch">تفعيل بحث Google (إن كان مدعومًا بالحساب والنموذج)</label></div>
+    <p class="muted">يُرسل المفتاح مباشرةً من المتصفح إلى Google ولا يتم تضمينه في المستودع.</p>
+    <div style="display:flex;gap:8px"><button class="btn primary" id="saveSettings">حفظ</button><button class="btn" id="closeSettings">إغلاق</button></div>
+  </div>
+</div>
+<script>
+const pages=[
+ ['video-analysis','تحليل فيديو فقط'],['reports','التقارير والإحصائيات'],['tactical-analysis','الإشارات والرسوم التكتيكية'],
+ ['audio-analysis','تحليل الصوت والذروات'],['performance-center','مركز الأداء واللاعبين'],['player-analysis','تحليل لاعب بالصورة فقط'],
+ ['team-analysis','تحليل فريق بالفيديو'],['team-plan','خطة فريق من صورة'],['lineup-analysis','تحليل التشكيلتين'],
+ ['match-simulation','محاكاة المباراة والتوقع'],['signal-export','تصدير الإشارات']
+];
+const $=s=>document.querySelector(s), main=$('#main'), nav=$('#nav');
+nav.innerHTML=pages.map((p,i)=>`<a href="#/${p[0]}" data-route="${p[0]}">${i+1}. ${p[1]}</a>`).join('');
+const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function getSettings(){
+ let key=sessionStorage.getItem('matchlab_key')||localStorage.getItem('matchlab_key')||'';
+ return {key, remember:!!localStorage.getItem('matchlab_key'), search:localStorage.getItem('matchlab_search')==='1'};
+}
+function setSettings(){
+ const key=$('#apiKey').value.trim(), remember=$('#rememberKey').checked, search=$('#useSearch').checked;
+ localStorage.removeItem('matchlab_key'); sessionStorage.removeItem('matchlab_key');
+ if(remember)localStorage.setItem('matchlab_key',key); else sessionStorage.setItem('matchlab_key',key);
+ localStorage.setItem('matchlab_search',search?'1':'0');
+ $('#settingsModal').classList.remove('open'); return key;
+}
+function openSettings(){const s=getSettings();$('#apiKey').value=s.key;$('#rememberKey').checked=s.remember;$('#useSearch').checked=s.search;$('#settingsModal').classList.add('open')}
+$('#settingsBtn').onclick=openSettings;$('#closeSettings').onclick=()=>$('#settingsModal').classList.remove('open');$('#saveSettings').onclick=setSettings;
+
+const commonPrompt=`أنت محلل مباريات كرة قدم. افصل الحقائق الموثقة عن تقديراتك وملاحظات المستخدم والتوقعات الاحتمالية. اذكر عدم اليقين، ولا تقدم قياسات فسيولوجية أو نتائج رسمية.`;
+async function gemini(prompt, inline){
+ const s=getSettings();
+ if(!s.key){openSettings();throw new Error('أدخل مفتاح Gemini API في لوحة الإعدادات.')}
+ const parts=[{text:commonPrompt+'\n\n'+prompt}];
+ if(inline?.base64) parts.push({inline_data:{mime_type:inline.type,data:inline.base64}});
+ const body={contents:[{parts}]};
+ if(s.search) body.tools=[{google_search:{}}];
+ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(s.key)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const data=await r.json();
+ if(!r.ok) throw new Error(data.error?.message||`Gemini request failed (${r.status})`);
+ return data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('\n')||'لم يُرجع النموذج نصًا.';
+}
+function fileBase64(file){
+ return new Promise((resolve,reject)=>{const r=new FileReader;r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(file)});
+}
+function pageShell(title,desc,content){return `<h1>${title}</h1><p class="muted">${desc}</p>${content}`}
+function analyzeControls(extra=''){
+ return `<div class="field"><label>السياق أو السؤال</label><textarea id="prompt" placeholder="اكتب بيانات المباراة، التوقيتات، أو ما تريد تحليله..."></textarea></div>${extra}
+ <button class="btn primary" id="run">تشغيل التحليل</button><span class="status" id="status"></span>
+ <div class="result" id="result" style="margin-top:14px">ستظهر النتيجة هنا.</div>`;
+}
+async function runPrompt(build,inline){
+ $('#status').textContent='جاري التحليل...';$('#result').textContent='';
+ try{$('#result').textContent=await gemini(await build(),inline)}catch(e){$('#result').textContent='خطأ: '+e.message}finally{$('#status').textContent=''}
+}
+function genericRoute(kind){
+ const configs={
+  'player-analysis':['تحليل لاعب بالصورة فقط','ملف تعريفي وتطويري دون فيديو.',`<div class="field"><label>صورة اللاعب</label><input id="image" type="file" accept="image/*"></div>`],
+  'team-plan':['خطة فريق من صورة','قراءة التشكيلة أو القائمة من صورة.',`<div class="field"><label>صورة الخطة أو القائمة</label><input id="image" type="file" accept="image/*"></div>`]
+ };
+ const [title,desc,extra]=configs[kind]||[pages.find(p=>p[0]===kind)?.[1]||kind,'تحليل مدعوم بـ Gemini.',''];
+ main.innerHTML=pageShell(title,desc,analyzeControls(extra));
+ $('#run').onclick=async()=>{
+  let inline;
+  const f=$('#image')?.files[0];
+  if(f){if(f.size>20*1024*1024){$('#result').textContent='حجم الصورة كبير جدًا.';return}inline={base64:await fileBase64(f),type:f.type||'image/jpeg'}}
+  runPrompt(async()=>($('#prompt')?.value||'حلل البيانات المتاحة وصِف ما يمكن استنتاجه.')+(f?'\nالصورة مرفقة.':''),inline);
+ };
+}
+function videoControls(){
+ return `<div class="grid"><div class="field"><label>رابط YouTube أو HTTPS مباشر</label><input id="url" type="url" placeholder="https://"></div>
+ <div class="field"><label>ملف فيديو محلي (حتى 14 MiB)</label><input id="file" type="file" accept="video/*"></div></div>
+ ${analyzeControls()} `;
+}
+function reportsRoute(){
+ const tabs=['الملخص','الإحصاءات','اللاعبون','التشكيل','الأداء','الفرص','الدفاع','الهجوم','المنافس','المصادر'];
+ main.innerHTML=pageShell('التقارير والإحصائيات','10 أقسام منظمة ومحادثة مساعد.',`<div class="tabs">${tabs.map((t,i)=>`<button class="btn ${i?'':'active'}" data-tab="${i}">${t}</button>`).join('')}</div>
+ ${analyzeControls()}<div class="field"><label>محادثة متابعة</label><textarea id="chat" placeholder="اسأل عن التقرير أو اطلب توضيحًا..."></textarea></div><button class="btn" id="chatRun">إرسال إلى المساعد</button>`);
+ let active=0;document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');active=+b.dataset.tab});
+ $('#run').onclick=()=>runPrompt(()=>`أنشئ قسم "${tabs[active]}" من التقرير بناءً على:\n${$('#prompt').value}`);
+ $('#chatRun').onclick=()=>runPrompt(()=>`بناءً على نص التقرير التالي:\n${$('#result').textContent}\n\nالرد على: ${$('#chat').value}`);
+}
+function videoRoute(kind){
+ const title=kind==='team-analysis'?'تحليل فريق بالفيديو فقط':'تحليل فيديو فقط';
+ main.innerHTML=pageShell(title,kind==='team-analysis'?'تحليل فريق أو فريقين من الفيديو والبيانات.':'روابط YouTube العامة أو HTTPS المباشرة أو ملف محلي حتى 14 MiB.',videoControls());
+ $('#run').onclick=async()=>{
+  const f=$('#file').files[0];
+  if(f&&f.size>14*1024*1024){$('#result').textContent='الحد الأقصى 14 MiB للملف المحلي.';return}
+  let inline;
+  if(f){inline={base64:await fileBase64(f),type:f.type||'video/mp4'} }
+  runPrompt(()=>`المصدر: ${$('#url').value||'ملف محلي مرفق'}\nالسؤال: ${$('#prompt').value||'حلل المباراة والتكتيك والأداء.'}\nملحوظة: لا يمكن للمتصفح دائمًا تأكيد محتوى روابط YouTube أو روابط لا تسمح بالوصول المتقاطع.`,inline);
+ };
+}
+function tacticalRoute(){
+ main.innerHTML=pageShell('الإشارات والرسوم التكتيكية','ارسم فوق فيديو محلي أو HTTPS مع الحفاظ على نسب العرض/الارتفاع.',`
+ <div class="grid"><div class="field"><label>رابط فيديو HTTPS</label><input id="url" type="url"></div><div class="field"><label>ملف فيديو محلي</label><input id="file" type="file" accept="video/*"></div></div>
+ <div class="stage" id="stage"><video id="video" controls></video><canvas id="canvas"></canvas></div>
+ <div class="tools"><button class="btn" data-tool="arrow">سهم</button><button class="btn" data-tool="zone">منطقة</button><button class="btn" data-tool="line">خط</button><button class="btn" id="clear">مسح</button><button class="btn" id="saveSignal">حفظ الإشارات</button></div>
+ <div class="status" id="signalsStatus"></div>`);
+ const v=$('#video'), c=$('#canvas'),ctx=c.getContext('2d');let tool='arrow',drawing=false,start={},signals=[];
+ function sizeCanvas(){c.width=v.clientWidth;c.height=v.clientHeight}
+ v.onloadedmetadata=sizeCanvas;window.addEventListener('resize',sizeCanvas);
+ $('#file').onchange=e=>{if(e.target.files[0])v.src=URL.createObjectURL(e.target.files[0])};$('#url').onchange=e=>v.src=e.target.value;
+ document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>tool=b.dataset.tool);
+ function pos(e){const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+ c.onpointerdown=e=>{drawing=true;start=pos(e)};c.onpointerup=e=>{if(!drawing)return;drawing=false;const end=pos(e);signals.push({tool,start,end,time:v.currentTime});draw();};
+ function draw(){ctx.clearRect(0,0,c.width,c.height);ctx.strokeStyle='#d6ad55';ctx.fillStyle='#d6ad5666';ctx.lineWidth=3;ctx.font='18px Tahoma';
+  signals.forEach(s=>{ctx.beginPath();if(s.tool==='line'||s.tool==='arrow'){ctx.moveTo(s.start.x,s.start.y);ctx.lineTo(s.end.x,s.end.y);ctx.stroke();if(s.tool==='arrow'){const a=Math.atan2(s.end.y-s.start.y,s.end.x-s.start.x);ctx.moveTo(s.end.x,s.end.y);ctx.lineTo(s.end.x-15*Math.cos(a-.5),s.end.y-15*Math.sin(a-.5));ctx.moveTo(s.end.x,s.end.y);ctx.lineTo(s.end.x-15*Math.cos(a+.5),s.end.y-15*Math.sin(a+.5));ctx.stroke()}}else ctx.fillRect(s.start.x,s.start.y,s.end.x-s.start.x,s.end.y-s.start.y)});
+ }
+ $('#clear').onclick=()=>{signals=[];draw()};$('#saveSignal').onclick=()=>{localStorage.setItem('matchlab_signals',JSON.stringify(signals));$('#signalsStatus').textContent='تم حفظ الإشارات على هذا الجهاز.'};
+}
+function audioRoute(){
+ main.innerHTML=pageShell('تحليل الصوت والذروات','قياس RMS ورصد الذروات من ملف صوتي أو مقطع فيديو.',`<div class="field"><label>ملف صوتي أو فيديو</label><input id="media" type="file" accept="audio/*,video/*"></div><button class="btn primary" id="analyze">بدء القياس</button><div class="meter" style="margin:14px 0"><div id="level"></div></div><div class="result" id="result">اختر ملفًا ثم ابدأ القياس.</div>`);
+ $('#analyze').onclick=async()=>{const f=$('#media').files[0];if(!f){$('#result').textContent='اختر ملفًا أولًا.';return}const ac=new (window.AudioContext||window.webkitAudioContext)(), buf=await f.arrayBuffer();let decoded;try{decoded=await ac.decodeAudioData(buf)}catch(e){$('#result').textContent='تعذر فك ترميز الملف في المتصفح.';return}const ch=decoded.getChannelData(0);let sum=0,peak=0,peaks=0;const threshold=.8;for(let i=0;i<ch.length;i++){sum+=ch[i]*ch[i];peak=Math.max(peak,Math.abs(ch[i]))}const rms=Math.sqrt(sum/ch.length);for(let i=1;i<ch.length;i++){if(Math.abs(ch[i])>=threshold&&Math.abs(ch[i])>Math.abs(ch[i-1]))peaks++}$('#level').style.width=Math.min(100,peak*100)+'%';$('#result').textContent=`RMS تقديري: ${rms.toFixed(5)}\nالذروة: ${peak.toFixed(5)}\nعدد عبورات ذروة تقريبية: ${peaks}\nالمدة: ${decoded.duration.toFixed(2)} ثانية\nملاحظة: القياس تقديري ويعتمد على أول قناة متاحة.`;ac.close()};
+}
+function performanceRoute(){
+ main.innerHTML=pageShell('مركز تحليل الأداء واللاعبين','قم بدمج ملف لاعب، خطة فريق، وبيانات نصية للتحليل.',`<div class="grid"><div class="field"><label>صورة/مستند اللاعب</label><input id="pImage" type="file"></div><div class="field"><label>خطة الفريق</label><input id="teamImage" type="file" accept="image/*"></div></div>${analyzeControls()}`);
+ $('#run').onclick=async()=>{let inline;const f=$('#pImage').files[0];if(f&&f.type.startsWith('image/'))inline={base64:await fileBase64(f),type:f.type};runPrompt(()=>`حلل مركز الأداء واللاعبين بناءً على: ${$('#prompt').value||'لا توجد بيانات إضافية.'}`,inline)};
+}
+function lineupRoute(){
+ main.innerHTML=pageShell('تحليل التشكيلتين','قارن التشكيلتين من نص أو صور.',`<div class="grid"><div class="field"><label>تشكيلة الفريق الأول</label><textarea id="line1"></textarea></div><div class="field"><label>تشكيلة الفريق الثاني</label><textarea id="line2"></textarea></div></div><div class="field"><label>السياق الإضافي</label><textarea id="prompt"></textarea></div><button class="btn primary" id="run">مقارنة التشكيلتين</button><div class="status" id="status"></div><div class="result" id="result" style="margin-top:14px"></div>`);$('#run').onclick=()=>runPrompt(()=>`قارن التشكيلتين:\nالفريق الأول:\n${$('#line1').value}\nالفريق الثاني:\n${$('#line2').value}\nالسياق:\n${$('#prompt').value}`);
+}
+function matchRoute(){
+ main.innerHTML=pageShell('محاكاة المباراة وتوقع النتيجة','توقع احتمالي مشروط مع تمييز الافتراضات، ويدعم بحث Google عند تفعيله.',`<div class="field"><label>الفريقان والبيانات</label><textarea id="prompt" placeholder="الفريق الأول، الفريق الثاني، البطولة، الظروف، الإصابات..."></textarea></div><button class="btn primary" id="run">تشغيل المحاكاة</button><span id="status" class="status"></span><div class="result" id="result" style="margin-top:14px"></div>`);$('#run').onclick=()=>runPrompt(()=>`قم بمحاكاة مشروطة للمباراة واحسب سيناريوهات احتمالية غير قطعية مع افتراضات واضحة:\n${$('#prompt').value}`);
+}
+function signalExportRoute(){
+ main.innerHTML=pageShell('تصدير الإشارات','تصدير الإشارات والذروات بصيغة JSON.',`<div class="field"><label>JSON الإشارات أو الذروات</label><textarea id="jsonInput" placeholder='[{"time":12,"type":"peak","value":0.9}]'></textarea></div><button class="btn primary" id="exportJson">تنزيل JSON</button><button class="btn" id="loadSaved">تحميل الإشارات المحفوظة</button><div class="status" id="status"></div>`);
+ $('#loadSaved').onclick=()=>{$('#jsonInput').value=localStorage.getItem('matchlab_signals')||'[]';$('#status').textContent='تم تحميل الإشارات المحفوظة إن وُجدت.'};
+ $('#exportJson').onclick=()=>{let data;try{data=JSON.parse($('#jsonInput').value||'[]')}catch(e){$('#status').textContent='JSON غير صالح.';return}const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='matchlab-signals.json';a.click();URL.revokeObjectURL(a.href)};
+}
+function teamRoute(){
+ main.innerHTML=pageShell('تحليل فريق بالفيديو فقط','تحليل فريق أو فريقين من الفيديو والبيانات.',videoControls());
+ $('#run').onclick=async()=>{const f=$('#file').files[0];if(f&&f.size>14*1024*1024){$('#result').textContent='الحد الأقصى 14 MiB.';return}let inline;if(f)inline={base64:await fileBase64(f),type:f.type||'video/mp4'};runPrompt(()=>`حلل فريقًا أو فريقين من المصدر ${$('#url').value||'ملف محلي'}:\n${$('#prompt').value||'حلل التشكيل والتكتيك والأداء.'}`,inline)};
+}
+function route(){
+ const hash=location.hash.replace(/^#\/?/,'')||'video-analysis', exists=pages.some(p=>p[0]===hash);
+ const routeName=exists?hash:'video-analysis';
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.dataset.route===routeName));
+ if(routeName==='video-analysis')videoRoute(routeName);
+ else if(routeName==='reports')reportsRoute();
+ else if(routeName==='tactical-analysis')tacticalRoute();
+ else if(routeName==='audio-analysis')audioRoute();
+ else if(routeName==='performance-center')performanceRoute();
+ else if(routeName==='player-analysis'||routeName==='team-plan')genericRoute(routeName);
+ else if(routeName==='team-analysis')teamRoute();
+ else if(routeName==='lineup-analysis')lineupRoute();
+ else if(routeName==='match-simulation')matchRoute();
+ else if(routeName==='signal-export')signalExportRoute();
+}
+window.addEventListener('hashchange',route);route();
+</script>
+</body>
+</html>
