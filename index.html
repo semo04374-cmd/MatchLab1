@@ -83,6 +83,7 @@
     <div class="gemini-key-row">
       <label class="form-label" for="geminiApiKeyInput">Gemini API Key</label>
       <div class="row"><input id="geminiApiKeyInput" type="password" autocomplete="off" placeholder="مفتاح API شخصي"><button class="btn" id="toggleGeminiKey" type="button" aria-label="إظهار أو إخفاء مفتاح Gemini">إظهار</button></div>
+      <div class="field" style="margin-top:8px"><label for="geminiModelInput">نموذج Gemini</label><input id="geminiModelInput" type="text" value="gemini-3.5-flash-lite" autocomplete="off"></div>
       <small>يُرسل المفتاح مباشرةً من المتصفح إلى Google ولا يُضمّن في المستودع.</small>
     </div>
     <div class="gemini-key-row">
@@ -128,21 +129,24 @@ function getSettings(){
  const geminiKey=sessionStorage.getItem('matchlab_gemini_key')||localStorage.getItem('matchlab_gemini_key')||sessionStorage.getItem('matchlab_key')||localStorage.getItem('matchlab_key')||'';
  const openaiKey=sessionStorage.getItem('matchlab_openai_key')||localStorage.getItem('matchlab_openai_key')||'';
  const provider=sessionStorage.getItem('matchlab_provider')||localStorage.getItem('matchlab_provider')||'gemini';
+ const geminiModel=sessionStorage.getItem('matchlab_gemini_model')||localStorage.getItem('matchlab_gemini_model')||'gemini-3.5-flash-lite';
  const openaiModel=sessionStorage.getItem('matchlab_openai_model')||localStorage.getItem('matchlab_openai_model')||'gpt-4.1-mini';
- return {key:provider==='openai'?openaiKey:geminiKey,geminiKey,openaiKey,provider,openaiModel,remember:!!(localStorage.getItem('matchlab_gemini_key')||localStorage.getItem('matchlab_openai_key')||localStorage.getItem('matchlab_key')),search:localStorage.getItem('matchlab_search')==='1'};
+ return {key:provider==='openai'?openaiKey:geminiKey,geminiKey,openaiKey,provider,geminiModel,openaiModel,remember:!!(localStorage.getItem('matchlab_gemini_key')||localStorage.getItem('matchlab_openai_key')||localStorage.getItem('matchlab_key')),search:localStorage.getItem('matchlab_search')==='1'};
 }
 function setSettings(close=true){
- const geminiKey=$('#geminiApiKeyInput').value.trim(), openaiKey=$('#openaiApiKeyInput').value.trim(), provider=$('#providerSelect').value, openaiModel=$('#openaiModelInput').value.trim()||'gpt-4.1-mini', remember=$('#rememberKey').checked, search=$('#useSearch').checked;
- ['matchlab_gemini_key','matchlab_openai_key','matchlab_provider','matchlab_openai_model','matchlab_key'].forEach(key=>{localStorage.removeItem(key);sessionStorage.removeItem(key)});
+ const geminiKey=$('#geminiApiKeyInput').value.trim(), openaiKey=$('#openaiApiKeyInput').value.trim(), provider=$('#providerSelect').value, geminiModel=$('#geminiModelInput').value.trim()||'gemini-3.5-flash-lite', openaiModel=$('#openaiModelInput').value.trim()||'gpt-4.1-mini', remember=$('#rememberKey').checked, search=$('#useSearch').checked;
+ ['matchlab_gemini_key','matchlab_openai_key','matchlab_provider','matchlab_gemini_model','matchlab_openai_model','matchlab_key'].forEach(key=>{localStorage.removeItem(key);sessionStorage.removeItem(key)});
  if(remember){
   if(geminiKey)localStorage.setItem('matchlab_gemini_key',geminiKey);
   if(openaiKey)localStorage.setItem('matchlab_openai_key',openaiKey);
   localStorage.setItem('matchlab_provider',provider);
+  localStorage.setItem('matchlab_gemini_model',geminiModel);
   localStorage.setItem('matchlab_openai_model',openaiModel);
  }else{
   if(geminiKey)sessionStorage.setItem('matchlab_gemini_key',geminiKey);
   if(openaiKey)sessionStorage.setItem('matchlab_openai_key',openaiKey);
   sessionStorage.setItem('matchlab_provider',provider);
+  sessionStorage.setItem('matchlab_gemini_model',geminiModel);
   sessionStorage.setItem('matchlab_openai_model',openaiModel);
  }
  localStorage.setItem('matchlab_search',search?'1':'0');
@@ -155,7 +159,7 @@ function updateKeyStatus(){
  status.dataset.ready=String(ready);
  document.querySelectorAll('[data-service-key-status]').forEach(node=>{node.textContent=ready?'جاهز':'غير مضبوط'});
 }
-function openSettings(){const s=getSettings();$('#geminiApiKeyInput').value=s.geminiKey;$('#openaiApiKeyInput').value=s.openaiKey;$('#openaiModelInput').value=s.openaiModel;$('#providerSelect').value=s.provider;$('#rememberKey').checked=s.remember;$('#useSearch').checked=s.search;$('#settingsModal').classList.add('open')}
+function openSettings(){const s=getSettings();$('#geminiApiKeyInput').value=s.geminiKey;$('#geminiModelInput').value=s.geminiModel;$('#openaiApiKeyInput').value=s.openaiKey;$('#openaiModelInput').value=s.openaiModel;$('#providerSelect').value=s.provider;$('#rememberKey').checked=s.remember;$('#useSearch').checked=s.search;$('#settingsModal').classList.add('open')}
 $('#settingsBtn').onclick=openSettings;$('#closeSettings').onclick=()=>$('#settingsModal').classList.remove('open');$('#saveSettings').onclick=setSettings;
 function bindKeyVisibility(inputId,buttonId){
  const input=$('#'+inputId), button=$('#'+buttonId);
@@ -171,6 +175,7 @@ bindKeyVisibility('openaiApiKeyInput','toggleOpenAIKey');
 async function testKeyWithProvider(provider){
  const geminiKey=$('#geminiApiKeyInput').value.trim();
  const openaiKey=$('#openaiApiKeyInput').value.trim();
+ const geminiModel=$('#geminiModelInput').value.trim()||'gemini-3.5-flash-lite';
  const openaiModel=$('#openaiModelInput').value.trim()||'gpt-4.1-mini';
  if(provider==='openai'){
   if(!openaiKey)throw new Error('أدخل مفتاح OpenAI أولًا.');
@@ -180,7 +185,7 @@ async function testKeyWithProvider(provider){
   return data.choices?.[0]?.message?.content||'لم يُرجع النموذج نصًا.';
  }
  if(!geminiKey)throw new Error('أدخل مفتاح Gemini أولًا.');
- const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'رد بكلمة «جاهز» فقط.'}]}]})});
+ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'رد بكلمة «جاهز» فقط.'}]}]})});
  const data=await r.json();
  if(!r.ok)throw new Error(data.error?.message||`Gemini request failed (${r.status})`);
  return data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('\n')||'لم يُرجع النموذج نصًا.';
@@ -210,7 +215,7 @@ async function geminiDirect(prompt, inline){
  if(inline?.base64) parts.push({inline_data:{mime_type:inline.type,data:inline.base64}});
  const body={contents:[{parts}]};
  if(s.search) body.tools=[{google_search:{}}];
- const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(s.geminiKey)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(s.geminiModel)}:generateContent?key=${encodeURIComponent(s.geminiKey)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const data=await r.json();
  if(!r.ok) throw new Error(data.error?.message||`Gemini request failed (${r.status})`);
  return data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('\n')||'لم يُرجع النموذج نصًا.';
