@@ -6,22 +6,29 @@
   <meta name="theme-color" content="#11100d">
   <title>MatchLab — منصة تحليل المباريات</title>
   <style>
-    :root{--bg:#11100d;--panel:#1b1915;--panel2:#242019;--gold:#d6ad55;--gold2:#f0cf78;--text:#f5f1e8;--muted:#aaa396;--danger:#db6b62;--ok:#77b88b}
+    :root{--bg:#0b0b0c;--panel:#121214;--elevated:#18181b;--gold:#d4af37;--gold2:#e6c767;--text:#f4f4f5;--muted:#a1a1aa;--border:rgba(212,175,55,.28)}
     *{box-sizing:border-box}
-    body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
     button,input,textarea,select{font:inherit}
     a{color:inherit;text-decoration:none}
-    header{height:68px;border-bottom:1px solid #393229;background:#15130f;display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:20}
-    .brand{display:flex;align-items:center;gap:10px;font-weight:700}.brand i{width:28px;height:28px;border:2px solid var(--gold);border-radius:50%;display:grid;place-items:center;color:var(--gold)}
-    header button,.btn{border:1px solid #71613c;background:#252116;color:var(--text);border-radius:8px;padding:9px 13px;cursor:pointer}
-    header button:hover,.btn:hover{border-color:var(--gold)}
-    .app{display:grid;grid-template-columns:250px 1fr;min-height:calc(100vh - 68px)}
-    nav{border-left:1px solid #393229;background:#15130f;padding:16px 10px}
-    nav a{display:block;padding:10px 12px;border-radius:8px;color:var(--muted);font-size:14px;margin:3px 0}
-    nav a.active,nav a:hover{background:#292319;color:var(--gold2)}
-    main{padding:24px;min-width:0}
+    header{min-height:64px;border-bottom:1px solid var(--border);background:rgba(11,11,12,.96);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;position:sticky;top:0;z-index:20}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--gold2)}.brand i{width:10px;height:10px;border:0;border-radius:50%;background:var(--gold);box-shadow:0 0 12px rgba(212,175,55,.7)}
+    .nav-actions{display:flex;align-items:center;gap:8px}.dropdown{position:relative}
+    header button,.btn{border:1px solid var(--border);background:var(--elevated);color:var(--text);border-radius:8px;padding:8px 13px;cursor:pointer;font-size:.85rem}
+    header button:hover,.btn:hover,header button.active{border-color:var(--gold2);background:rgba(212,175,55,.14);color:var(--gold2)}
+    .dropdown-menu{position:absolute;inset-inline-end:0;top:calc(100% + 8px);width:280px;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:6px;display:none;box-shadow:0 18px 40px #000b;z-index:60}
+    .dropdown.open .dropdown-menu{display:flex;flex-direction:column}
+    .dropdown-menu a{padding:10px 12px;border-radius:8px;color:var(--text);font-size:.86rem}.dropdown-menu a:hover{background:rgba(212,175,55,.15);color:var(--gold2)}
+    .app{min-height:calc(100vh - 64px)}
+    nav{display:none}
+    main{max-width:1420px;margin:0 auto;padding:20px;min-width:0}
     h1,h2,h3,p{margin-top:0} h1{font-size:25px;color:var(--gold2)} h2{font-size:18px}
-    .card{background:var(--panel);border:1px solid #393229;border-radius:12px;padding:18px;margin-bottom:16px}
+    .card{background:var(--panel);border:1px solid rgba(212,175,55,.15);border-radius:14px;padding:16px;margin-bottom:16px}
+    .hero{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:8px 0 18px}.hero h1{margin-bottom:4px}.hero p{margin:0}
+    .service-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+    .service-card{background:var(--panel);border:1px solid rgba(212,175,55,.18);border-radius:14px;padding:18px;display:flex;flex-direction:column;min-height:170px}
+    .service-card:hover{border-color:var(--gold);transform:translateY(-2px)}
+    .service-card .number{color:var(--gold);font-size:.78rem}.service-card h2{margin:8px 0 6px;color:var(--gold2);font-size:1.05rem}.service-card p{color:var(--muted);line-height:1.6;font-size:.88rem;flex:1}.service-card a{color:var(--gold2);font-size:.86rem}
     .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
     .field{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}.field label{color:var(--muted);font-size:13px}
     input,textarea,select{width:100%;background:#11100d;border:1px solid #4a4235;border-radius:8px;color:var(--text);padding:10px}
@@ -37,13 +44,21 @@
     .stage{position:relative;display:inline-block;max-width:100%;background:#080808}
     video,.stage canvas{max-width:100%;max-height:60vh}.stage canvas{position:absolute;inset:0;width:100%;height:100%}
     .tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.meter{height:12px;background:#080808;border-radius:7px;overflow:hidden}.meter div{height:100%;width:0;background:var(--gold);transition:.08s}
-    @media(max-width:800px){.app{grid-template-columns:1fr}nav{position:fixed;right:0;bottom:0;left:0;border-left:0;border-top:1px solid #393229;display:flex;overflow-x:auto;padding:5px;z-index:30}nav a{white-space:nowrap;margin:2px}.grid{grid-template-columns:1fr}main{padding:16px 16px 78px}header{padding:0 12px}.brand span{display:none}}
+    @media(max-width:1120px){.service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:640px){.service-grid,.grid{grid-template-columns:1fr}main{padding:16px}header{position:static;padding:10px 12px}.brand span{display:none}.hero{align-items:start;flex-direction:column}.dropdown-menu{width:min(280px,calc(100vw - 24px))}}
   </style>
 </head>
 <body>
 <header>
   <div class="brand"><i>ML</i><span>MatchLab</span></div>
-  <button id="settingsBtn">لوحة الإعدادات</button>
+  <div class="nav-actions">
+    <button id="homeBtn" class="active">الرئيسية</button>
+    <div class="dropdown" id="servicesMenu">
+      <button id="servicesBtn">الخدمات⌄</button>
+      <div class="dropdown-menu" id="serviceLinks"></div>
+    </div>
+    <button id="settingsBtn">الإعدادات</button>
+  </div>
 </header>
 <div class="app">
   <nav id="nav"></nav>
@@ -67,7 +82,23 @@ const pages=[
  ['match-simulation','محاكاة المباراة والتوقع'],['signal-export','تصدير الإشارات']
 ];
 const $=s=>document.querySelector(s), main=$('#main'), nav=$('#nav');
-nav.innerHTML=pages.map((p,i)=>`<a href="#/${p[0]}" data-route="${p[0]}">${i+1}. ${p[1]}</a>`).join('');
+const serviceDescriptions={
+ 'video-analysis':'ارفع فيديو أو أضف رابطًا لتحليل اللقطات.',
+ 'reports':'اعرض التقرير الفني ومحادثة المساعد.',
+ 'tactical-analysis':'دوّن الملاحظات وارسم العلامات على الفيديو.',
+ 'audio-analysis':'راقب مستوى الصوت والذروات أثناء المقطع.',
+ 'performance-center':'ملف اللاعب والمقارنة وتحليل الأداء والتطوير.',
+ 'player-analysis':'أنشئ ملف اللاعب من صورته ومعلوماته؛ لا يلزم فيديو.',
+ 'team-analysis':'حلّل أداء الفريق من الفيديو والبيانات دون صورة تشكيل.',
+ 'team-plan':'حلّل صورة التشكيلة أو القائمة دون فيديو.',
+ 'lineup-analysis':'قارن تشكيلتي الفريقين عبر الصور أو القوائم.',
+ 'match-simulation':'راجع بيانات الفريقين والبطولة واعرض التوقعات ومصادرها.',
+ 'signal-export':'راجع الإشارات والذروات ثم صدّرها بصيغة JSON.'
+};
+$('#serviceLinks').innerHTML=pages.map((p,i)=>`<a href="#/${p[0]}" data-route="${p[0]}">${String(i+1).padStart(2,'0')} — ${p[1]}</a>`).join('');
+$('#servicesBtn').onclick=()=>$('#servicesMenu').classList.toggle('open');
+$('#homeBtn').onclick=()=>{location.hash='';dashboardRoute()};
+document.addEventListener('click',e=>{if(!e.target.closest('#servicesMenu'))$('#servicesMenu').classList.remove('open')});
 const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function getSettings(){
  let key=sessionStorage.getItem('matchlab_key')||localStorage.getItem('matchlab_key')||'';
@@ -184,14 +215,23 @@ function signalExportRoute(){
  $('#loadSaved').onclick=()=>{$('#jsonInput').value=localStorage.getItem('matchlab_signals')||'[]';$('#status').textContent='تم تحميل الإشارات المحفوظة إن وُجدت.'};
  $('#exportJson').onclick=()=>{let data;try{data=JSON.parse($('#jsonInput').value||'[]')}catch(e){$('#status').textContent='JSON غير صالح.';return}const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='matchlab-signals.json';a.click();URL.revokeObjectURL(a.href)};
 }
+function dashboardRoute(){
+ $('#homeBtn').classList.add('active');
+ main.innerHTML=`<section class="hero"><div><h1>كل خدمة في صفحتها</h1><p class="muted">اختر الأداة التي تحتاجها؛ لن تظهر بقية اللوحات حتى تنتقل إليها.</p></div><span class="muted">${pages.length} صفحة</span></section>
+ <div class="service-grid">${pages.map((p,i)=>`<article class="service-card"><span class="number">${String(i+1).padStart(2,'0')}</span><h2>${p[1]}</h2><p>${serviceDescriptions[p[0]]}</p><a href="#/${p[0]}">فتح الخدمة ←</a></article>`).join('')}</div>
+ <section class="card" style="margin-top:18px"><h2>خصوصية الوسائط والمفتاح</h2><p class="muted">عند التحليل تُرسل الوسائط إلى Google Gemini وفق إعداداتك وسياسات Google. لا تُضمّن مفاتيح API في المستودع، والحفظ في localStorage اختياري ومعطّل افتراضيًا.</p></section>`;
+}
 function teamRoute(){
  main.innerHTML=pageShell('تحليل فريق بالفيديو فقط','تحليل فريق أو فريقين من الفيديو والبيانات.',videoControls());
  $('#run').onclick=async()=>{const f=$('#file').files[0];if(f&&f.size>14*1024*1024){$('#result').textContent='الحد الأقصى 14 MiB.';return}let inline;if(f)inline={base64:await fileBase64(f),type:f.type||'video/mp4'};runPrompt(()=>`حلل فريقًا أو فريقين من المصدر ${$('#url').value||'ملف محلي'}:\n${$('#prompt').value||'حلل التشكيل والتكتيك والأداء.'}`,inline)};
 }
 function route(){
- const hash=location.hash.replace(/^#\/?/,'')||'video-analysis', exists=pages.some(p=>p[0]===hash);
+ const hash=location.hash.replace(/^#\/?/,'');
+ if(!hash){dashboardRoute();return}
+ const exists=pages.some(p=>p[0]===hash);
  const routeName=exists?hash:'video-analysis';
- document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.dataset.route===routeName));
+ $('#homeBtn').classList.remove('active');
+ document.querySelectorAll('#serviceLinks a').forEach(a=>a.classList.toggle('active',a.dataset.route===routeName));
  if(routeName==='video-analysis')videoRoute(routeName);
  else if(routeName==='reports')reportsRoute();
  else if(routeName==='tactical-analysis')tacticalRoute();
